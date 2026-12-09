@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Digital POB Booking</title>
+<meta name="claude:search" content="A mobile-first digital POB (Purchase Order Booking) form for pharmaceutical medical representatives. Pick MR, product, stockist and CFA, auto-calculate PTS totals, save history, export Excel, and send via WhatsApp or Gmail. Master settings editor included; no login.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<style>
+:root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);--bg:#f1f5fb;--card:#fff;--tx:#14213d;--mut:#5b6b8a;--pri:#0b3dd8;--pri2:#0a8f9c;--bd:#d5deee;--ok:#0a7d4a;--bad:#c0392b}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0e1626;--card:#16223a;--tx:#e8eefc;--mut:#9fb0d0;--pri:#5b8cff;--pri2:#3cc4d0;--bd:#2a3a5c}}
+:root[data-theme="dark"]{--bg:#0e1626;--card:#16223a;--tx:#e8eefc;--mut:#9fb0d0;--pri:#5b8cff;--pri2:#3cc4d0;--bd:#2a3a5c}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--tx);font:15px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+header{background:linear-gradient(120deg,#0b3dd8,#0a8f9c);color:#fff;padding:12px 14px;display:flex;gap:10px;align-items:center}
+header img{height:40px;max-width:80px;object-fit:contain;background:#fff;border-radius:6px;padding:2px}
+header b{font-size:17px;display:block}header small{opacity:.9}
+nav{display:flex;position:sticky;top:env(safe-area-inset-top,0px);background:var(--card);border-bottom:1px solid var(--bd);z-index:5}
+nav button{flex:1;padding:12px 4px;border:0;background:none;color:var(--mut);font-weight:600;font-size:13px;border-bottom:3px solid transparent}
+nav button.on{color:var(--pri);border-color:var(--pri)}
+main{max-width:760px;margin:0 auto;padding:12px}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:12px;margin-bottom:12px}
+h3{margin:0 0 8px;font-size:15px;color:var(--pri)}
+.g{display:grid;grid-template-columns:1fr 1fr;gap:8px}@media(max-width:420px){.g{grid-template-columns:1fr}}
+label{font-size:12px;color:var(--mut);display:block;margin-bottom:2px}
+input,select,textarea{width:100%;padding:10px;border:1px solid var(--bd);border-radius:8px;background:var(--bg);color:var(--tx);font:inherit}
+textarea{min-height:110px}
+button.b{padding:11px 12px;border:0;border-radius:8px;background:var(--pri);color:#fff;font-weight:600;font-size:14px}
+button.b.s{background:var(--pri2)}button.b.o{background:transparent;color:var(--pri);border:1px solid var(--pri)}button.b.r{background:var(--bad)}button.b.w{background:#1a9c4b}
+.row{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}.row>.b{flex:1;min-width:120px}
+.it{display:flex;justify-content:space-between;gap:8px;padding:8px 0;border-bottom:1px dashed var(--bd);font-size:14px}
+.tot{font-size:18px;font-weight:700;text-align:right;padding-top:8px}
+.mut{color:var(--mut);font-size:12px}.warn{background:#fff6dd;color:#6b4e00;border-radius:8px;padding:8px;font-size:12px}
+.hide{display:none}
+</style></head><body>
+<header><img id="lg" class="hide" alt="Logo"><div><b id="cn"></b><small id="ca"></small></div></header>
+<nav id="nav"><button data-t="new" class="on">New POB</button><button data-t="hist">History</button><button data-t="rep">Reports</button><button data-t="set">Master</button></nav>
+<main>
+<section id="t-new">
+<div class="card"><h3>MR Details</h3><div class="g">
+<div><label>MR Name</label><select id="mr"></select></div><div><label>Headquarter</label><select id="hq"></select></div>
+<div><label>Division</label><select id="dv"></select></div><div><label>ASM Name</label><select id="asm"></select></div>
+<div><label>RSM Name</label><select id="rsm"></select></div></div></div>
+<div class="card"><h3>Order Details</h3><div class="g">
+<div><label>Date</label><input type="date" id="dt"></div><div><label>Time of POB</label><input type="time" id="tm"></div>
+<div><label>Stockist Name</label><select id="st"></select></div><div><label>CFA Name</label><select id="cfa"></select></div>
+<div><label>Doctor Name</label><input id="doc" placeholder="Dr. name"></div></div></div>
+<div class="card"><h3>Products</h3><div class="g">
+<div><label>Product Name</label><select id="pr"></select></div><div><label>PTS Rate (₹)</label><input id="pts" readonly></div>
+<div><label>Quantity</label><input id="qty" type="number" min="1" inputmode="numeric" placeholder="0"></div>
+<div style="align-self:end"><button class="b s" style="width:100%" id="add">+ Add Product</button></div></div>
+<div id="items"></div><div class="tot" id="total"></div></div>
+<div class="row"><button class="b" id="xl">Save &amp; Excel</button><button class="b w" id="wa">Save &amp; WhatsApp</button><button class="b s" id="gm">Save &amp; Gmail</button></div>
+<div class="row"><button class="b o" id="clr">Clear / New POB</button></div>
+<p class="mut">WhatsApp and Gmail open a pre-filled message. Attach the downloaded Excel file manually before sending.</p>
+</section>
+<section id="t-hist" class="hide"><div id="hl"></div></section>
+<section id="t-rep" class="hide">
+<div class="card"><h3>Daily Report</h3><input type="date" id="rd"><div class="row"><button class="b" id="rdb">Download Daily Excel</button></div><p class="mut" id="rds"></p></div>
+<div class="card"><h3>Monthly Report</h3><input type="month" id="rm"><div class="row"><button class="b" id="rmb">Download Monthly Excel</button></div><p class="mut" id="rms"></p></div>
+</section>
+<section id="t-set" class="hide">
+<div class="warn">Data is stored in this browser’s LocalStorage only. Suitable for testing or a controlled MVP, not for secure multi-user production data. Anyone opening this page sees the default values in its source.</div><br>
+<div class="card"><h3>Company</h3><div class="g">
+<div><label>Company Name</label><input id="s-name"></div><div><label>WhatsApp Number (with country code)</label><input id="s-wa"></div>
+<div><label>Gmail Address</label><input id="s-mail"></div><div><label>Logo</label><input type="file" id="s-logo" accept="image/*"></div></div>
+<label style="margin-top:8px">Address</label><textarea id="s-addr" style="min-height:60px"></textarea></div>
+<div class="card"><h3>Lists (one per line)</h3><div id="lists"></div>
+<label>Products with PTS (format: Name | PTS)</label><textarea id="l-products" style="min-height:180px"></textarea>
+<div class="row"><button class="b" id="ssave">Save Master Settings</button><button class="b r" id="reset">Reset All Data</button></div></div>
+<div class="card"><h3>Supabase-ready structure</h3><p class="mut">Keys: <code>pob_settings</code> (company), <code>pob_masters</code> (mrs, hqs, divisions, asms, rsms, stockists, cfas, products[{id,name,pts}]), <code>pob_orders</code> (orders[{id,date,time,mr,hq,division,asm,rsm,stockist,cfa,doctor,items[{product,pts,qty,value}],total}]). Each maps to one table (items to an order_items table) for later migration.</p></div>
+</section>
+</main>
+<script>
+const K={s:'pob_settings',m:'pob_masters',o:'pob_orders'};
+const DS={name:'Synophic Pharmaceutical Private Limited',addr:'Office No. 601, White Square Building, Near Wakad Bridge, Hinjewadi, Pune 411057',wa:'917758050722',mail:'abmajidsir@gmail.com',logo:''};
+const DM={mrs:['MR Name 1','MR Name 2'],hqs:['Pune','Mumbai'],divisions:['Division A','Division B'],asms:['ASM Name 1'],rsms:['RSM Name 1'],stockists:['Stockist 1','Stockist 2'],cfas:['CFA 1','CFA 2'],
+products:[['Ketophic DT',56.76],['Enterpan 40',95.67],['Acephic SP',77.31],['Diclocord D',92.55],['Feritone XT',80.81],['OC Cal D3 Nanoshots',237.45],['Etosyn AP',84.10]].map((p,i)=>({id:'p'+(i+1),name:p[0],pts:p[1]}))};
+const LN=[['mrs','MR Names'],['hqs','HQ Names'],['divisions','Division Names'],['asms','ASM Names'],['rsms','RSM Names'],['stockists','Stockist Names'],['cfas','CFA Names']];
+const ld=(k,d)=>{try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}};
+const sv=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){alert('Storage full or blocked.')}};
+let S=ld(K.s,DS),M=ld(K.m,DM),O=ld(K.o,[]),items=[],cur=null;
+const $=i=>document.getElementById(i),esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const f2=n=>Number(n).toFixed(2),inr=n=>'₹'+Number(n).toLocaleString('en-IN',{minimumFractionDigits:2,maximumFractionDigits:2});
+const pad=n=>String(n).padStart(2,'0');
+const today=()=>{const d=new Date();return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate())};
+const nowT=()=>{const d=new Date();return pad(d.getHours())+':'+pad(d.getMinutes())};
+const opts=(a,ph)=>'<option value="">'+ph+'</option>'+a.map(x=>'<option>'+esc(x)+'</option>').join('');
+function head(){$('cn').textContent=S.name;$('ca').innerHTML='<br>'+esc(S.addr);const l=$('lg');if(S.logo){l.src=S.logo;l.classList.remove('hide')}else l.classList.add('hide')}
+function fill(){const v={};['mr','hq','dv','asm','rsm','st','cfa','pr'].forEach(i=>v[i]=$(i).value);
+$('mr').innerHTML=opts(M.mrs,'Select MR');$('hq').innerHTML=opts(M.hqs,'Select HQ');$('dv').innerHTML=opts(M.divisions,'Select Division');
+$('asm').innerHTML=opts(M.asms,'Select ASM');$('rsm').innerHTML=opts(M.rsms,'Select RSM');$('st').innerHTML=opts(M.stockists,'Select Stockist');$('cfa').innerHTML=opts(M.cfas,'Select CFA');
+$('pr').innerHTML=opts(M.products.map(p=>p.name),'Select Product');['mr','hq','dv','asm','rsm','st','cfa','pr'].forEach(i=>{try{$(i).value=v[i]}catch(e){}});pts()}
+function pts(){const p=M.products.find(p=>p.name===$('pr').value);$('pts').value=p?f2(p.pts):''}
+function drawItems(){$('items').innerHTML=items.map((x,i)=>'<div class="it"><span>'+esc(x.product)+'<br><span class="mut">'+x.qty+' × '+f2(x.pts)+'</span></span><span>'+inr(x.value)+' <button class="b r" style="padding:4px 8px" onclick="items.splice('+i+',1);drawItems()">✕</button></span></div>').join('');
+$('total').textContent=items.length?'Total POB: '+inr(items.reduce((a,x)=>a+x.value,0)):''}
+$('pr').onchange=pts;
+$('add').onclick=()=>{const p=M.products.find(p=>p.name===$('pr').value),q=parseInt($('qty').value);if(!p||!q||q<1)return alert('Select a product and enter quantity.');
+items.push({product:p.name,pts:p.pts,qty:q,value:+(p.pts*q).toFixed(2)});$('qty').value='';$('pr').value='';pts();drawItems()};
+function rec(){const r={id:cur||('o'+Date.now()),date:$('dt').value,time:$('tm').value,mr:$('mr').value,hq:$('hq').value,division:$('dv').value,asm:$('asm').value,rsm:$('rsm').value,stockist:$('st').value,cfa:$('cfa').value,doctor:$('doc').value.trim(),items:items.slice()};
+r.total=+items.reduce((a,x)=>a+x.value,0).toFixed(2);return r}
+function save(){if(!items.length){alert('Add at least one product.');return null}
+const r=rec();if(!r.mr||!r.stockist||!r.doctor){alert('Please select MR, Stockist and enter Doctor name.');return null}
+cur=r.id;const i=O.findIndex(o=>o.id===r.id);if(i>-1)O[i]=r;else O.unshift(r);sv(K.o,O);hist();return r}
+function clearForm(){items=[];cur=null;$('doc').value='';$('dt').value=today();$('tm').value=nowT();drawItems()}
+function book(rows,title){const w=[[S.name],[S.addr],[title],[]],h=['Sr','Date','Time','MR','HQ','Division','ASM','RSM','Stockist','CFA','Doctor','Product','Qty','PTS (₹)','Value (₹)'];w.push(h);let n=0,t=0;
+rows.forEach(o=>o.items.forEach(x=>{n++;t+=x.value;w.push([n,o.date,o.time,o.mr,o.hq,o.division,o.asm,o.rsm,o.stockist,o.cfa,o.doctor,x.product,x.qty,x.pts,x.value])}));
+w.push([]);w.push(['','','','','','','','','','','','','','Grand Total',+t.toFixed(2)]);
+const ws=XLSX.utils.aoa_to_sheet(w);ws['!cols']=[5,11,7,16,12,12,14,14,16,14,16,22,7,10,12].map(x=>({wch:x}));
+ws['!merges']=[0,1,2].map(r=>({s:{r,c:0},e:{r,c:14}}));const b=XLSX.utils.book_new();XLSX.utils.book_append_sheet(b,ws,'POB');return b}
+function dl(rows,title,name){if(typeof XLSX==='undefined')return alert('Excel library not loaded (needs internet).');if(!rows.length)return alert('No records found.');XLSX.writeFile(book(rows,title),name+'.xlsx')}
+function msg(o){return S.name+'\nPOB: '+o.date+' '+o.time+'\nMR: '+o.mr+' | HQ: '+o.hq+' | Division: '+o.division+'\nASM: '+o.asm+' | RSM: '+o.rsm+'\nStockist: '+o.stockist+' | CFA: '+o.cfa+'\nDoctor: '+o.doctor+'\n\n'+o.items.map((x,i)=>(i+1)+'. '+x.product+' – '+x.qty+' × '+f2(x.pts)+' = '+f2(x.value)).join('\n')+'\n\nTotal POB: Rs. '+f2(o.total)+'\n(Excel attached separately)'}
+const wa=o=>window.open('https://wa.me/'+S.wa.replace(/\D/g,'')+'?text='+encodeURIComponent(msg(o)),'_blank');
+const gm=o=>window.open('https://mail.google.com/mail/?view=cm&to='+encodeURIComponent(S.mail)+'&su='+encodeURIComponent('POB – '+o.mr+' – '+o.date)+'&body='+encodeURIComponent(msg(o)),'_blank');
+const nm=o=>'POB_'+o.mr.replace(/\W+/g,'_')+'_'+o.date;
+$('xl').onclick=()=>{const r=save();if(r)dl([r],'POB Order – '+r.date,nm(r))};
+$('wa').onclick=()=>{const r=save();if(r){dl([r],'POB Order – '+r.date,nm(r));wa(r)}};
+$('gm').onclick=()=>{const r=save();if(r){dl([r],'POB Order – '+r.date,nm(r));gm(r)}};
+$('clr').onclick=clearForm;
+function hist(){$('hl').innerHTML=O.length?O.map(o=>'<div class="card"><b>'+esc(o.doctor)+'</b> · '+inr(o.total)+'<br><span class="mut">'+esc(o.date)+' '+esc(o.time)+' · '+esc(o.mr)+' · '+esc(o.stockist)+'<br>'+o.items.map(x=>esc(x.product)+' ×'+x.qty).join(', ')+'</span><div class="row"><button class="b" onclick="hx(\''+o.id+'\',0)">Excel</button><button class="b w" onclick="hx(\''+o.id+'\',1)">WhatsApp</button><button class="b s" onclick="hx(\''+o.id+'\',2)">Gmail</button><button class="b r" onclick="hx(\''+o.id+'\',3)">Delete</button></div></div>').join(''):'<div class="card mut">No POB saved yet.</div>'}
+window.hx=(id,a)=>{const o=O.find(x=>x.id===id);if(!o)return;if(a==0)dl([o],'POB Order – '+o.date,nm(o));if(a==1)wa(o);if(a==2)gm(o);if(a==3&&confirm('Delete this POB?')){O=O.filter(x=>x.id!==id);sv(K.o,O);hist();rep()}};
+const byD=d=>O.filter(o=>o.date===d),byM=m=>O.filter(o=>(o.date||'').startsWith(m)),sum=r=>r.length+' POBs · '+inr(r.reduce((a,o)=>a+o.total,0));
+function rep(){$('rds').textContent=sum(byD($('rd').value));$('rms').textContent=sum(byM($('rm').value))}
+$('rd').onchange=$('rm').onchange=rep;
+$('rdb').onclick=()=>dl(byD($('rd').value),'Daily POB Report – '+$('rd').value,'Daily_POB_'+$('rd').value);
+$('rmb').onclick=()=>dl(byM($('rm').value),'Monthly POB Report – '+$('rm').value,'Monthly_POB_'+$('rm').value);
+function setUI(){$('s-name').value=S.name;$('s-wa').value=S.wa;$('s-mail').value=S.mail;$('s-addr').value=S.addr;
+$('lists').innerHTML=LN.map(l=>'<label>'+l[1]+'</label><textarea id="l-'+l[0]+'">'+esc(M[l[0]].join('\n'))+'</textarea>').join('');
+$('l-products').value=M.products.map(p=>p.name+' | '+p.pts).join('\n')}
+const lines=id=>$(id).value.split('\n').map(s=>s.trim()).filter(Boolean);
+$('s-logo').onchange=e=>{const f=e.target.files[0];if(!f)return;const r=new FileReader();r.onload=()=>{S.logo=r.result;sv(K.s,S);head()};r.readAsDataURL(f)};
+$('ssave').onclick=()=>{S.name=$('s-name').value.trim()||DS.name;S.wa=$('s-wa').value.trim();S.mail=$('s-mail').value.trim();S.addr=$('s-addr').value.trim();
+LN.forEach(l=>M[l[0]]=lines('l-'+l[0]));M.products=lines('l-products').map((s,i)=>{const [n,p]=s.split('|');return{id:'p'+(i+1),name:n.trim(),pts:parseFloat(p)||0}});
+sv(K.s,S);sv(K.m,M);head();fill();alert('Master settings saved.')};
+$('reset').onclick=()=>{if(confirm('Erase all settings and POB history from this browser?')){Object.values(K).forEach(k=>localStorage.removeItem(k));location.reload()}};
+document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{document.querySelectorAll('nav button').forEach(x=>x.classList.toggle('on',x===b));['new','hist','rep','set'].forEach(t=>$('t-'+t).classList.toggle('hide',t!==b.dataset.t));if(b.dataset.t==='rep')rep()});
+head();fill();setUI();hist();clearForm();$('rd').value=today();$('rm').value=today().slice(0,7);
+</script></body></html>
